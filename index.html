@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestión de Compras — Distritap</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F7F6F3;--surface:#FFF;--border:#E8E6E0;--border-strong:#D0CEC8;--text:#1A1916;--text-2:#6B6860;--text-3:#A8A59F;--accent:#2D6A4F;--accent-light:#D8EEE3;--accent-text:#1B4332;--warn:#B45309;--warn-light:#FEF3C7;--danger:#991B1B;--danger-light:#FEE2E2;--info:#1E40AF;--info-light:#DBEAFE;--received:#065F46;--received-light:#D1FAE5;--radius:10px;--radius-sm:6px;--font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;--shadow:0 1px 3px rgba(0,0,0,.08)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:220px;background:var(--surface);border-right:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100}
+.sidebar-logo{padding:20px 20px 16px;border-bottom:1px solid var(--border)}
+.logo-name{font-size:15px;font-weight:600;letter-spacing:-.3px}
+.logo-sub{font-size:11px;color:var(--text-3);margin-top:2px}
+.sidebar-nav{padding:12px 10px;flex:1;overflow-y:auto}
+.nav-label{font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.8px;padding:0 10px;margin:12px 0 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--text-2);font-size:13px;font-weight:400;transition:all .15s;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--bg);color:var(--text)}
+.nav-item.active{background:var(--accent-light);color:var(--accent-text);font-weight:500}
+.nav-item .icon{width:16px;height:16px;flex-shrink:0}
+.sidebar-footer{padding:16px 20px;border-top:1px solid var(--border);font-size:11px;color:var(--text-3)}
+.main{margin-left:220px;flex:1;display:flex;flex-direction:column}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar-title{font-size:15px;font-weight:500}
+.topbar-date{font-size:12px;color:var(--text-3);font-family:var(--mono)}
+.content{padding:28px;max-width:1000px}
+.section{display:none}.section.active{display:block}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card-title{font-size:13px;font-weight:600;margin-bottom:16px;letter-spacing:-.2px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.form-field{display:flex;flex-direction:column;gap:5px}
+.form-field label{font-size:11px;font-weight:500;color:var(--text-2);text-transform:uppercase;letter-spacing:.4px}
+input,select{font-family:var(--font);font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;outline:none;transition:border-color .15s;width:100%}
+input:focus,select:focus{border-color:var(--accent);background:#fff}
+input::placeholder{color:var(--text-3)}
+.btn{font-family:var(--font);font-size:13px;font-weight:500;padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--bg)}.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}.btn-primary:hover{background:var(--accent-text)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-danger{color:var(--danger);border-color:#FCA5A5}.btn-danger:hover{background:var(--danger-light)}
+.btn-export{background:var(--info-light);color:var(--info);border-color:#93C5FD}.btn-export:hover{background:#BFDBFE}
+.tbl-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--bg);font-size:11px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.4px;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#FAFAF8}
+tbody tr.row-received td{background:var(--received-light)!important}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.badge-pending{background:var(--warn-light);color:var(--warn)}
+.badge-invoiced{background:var(--info-light);color:var(--info)}
+.badge-received{background:var(--received-light);color:var(--received)}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.stat-label{font-size:11px;color:var(--text-2);font-weight:500;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
+.stat-val{font-size:22px;font-weight:600;letter-spacing:-.5px}
+.stat-val.green{color:var(--accent)}.stat-val.amber{color:var(--warn)}.stat-val.blue{color:var(--info)}
+.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+.total-row{display:flex;justify-content:flex-end;align-items:center;gap:16px;padding-top:8px}
+.total-label{font-size:12px;color:var(--text-2)}
+.total-val{font-size:16px;font-weight:600;font-family:var(--mono)}
+.result-box{border-radius:var(--radius);padding:16px 20px;margin-top:16px;border:1px solid}
+.result-box.ok{background:var(--accent-light);border-color:#6EE7B7}
+.result-box.error{background:var(--danger-light);border-color:#FCA5A5}
+.result-box-title{font-size:14px;font-weight:600;margin-bottom:12px}
+.result-box.ok .result-box-title{color:var(--accent-text)}
+.result-box.error .result-box-title{color:var(--danger)}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.calc-section-title{font-size:11px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+.calc-row{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;gap:8px}
+.calc-row.total{font-weight:600;font-size:14px;border-top:1px solid var(--border);margin-top:6px;padding-top:6px}
+.mono{font-family:var(--mono)}
+.diff-ok{color:var(--accent);font-weight:600}.diff-err{color:var(--danger);font-weight:600}
+.pedido-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;box-shadow:var(--shadow);overflow:hidden}
+.pedido-card.received{border-color:#6EE7B7}
+.pedido-header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border);cursor:pointer}
+.pedido-header:hover{background:var(--bg)}
+.pedido-num{font-size:14px;font-weight:600}
+.pedido-meta{font-size:12px;color:var(--text-2);margin-top:2px}
+.pedido-body{padding:16px 20px;display:none}
+.empty-state{text-align:center;padding:40px 20px;color:var(--text-3);font-size:13px}
+.upload-zone{border:2px dashed var(--border-strong);border-radius:var(--radius);padding:28px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg)}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-light)}
+.upload-zone input{display:none}
+.upload-title{font-size:14px;font-weight:500;margin-bottom:4px}
+.upload-sub{font-size:12px;color:var(--text-3)}
+.api-key-box{background:var(--warn-light);border:1px solid #FCD34D;border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.api-key-box.configured{background:var(--accent-light);border-color:#6EE7B7}
+.api-key-label{font-size:12px;font-weight:500;color:var(--warn);flex:1;min-width:200px}
+.api-key-box.configured .api-key-label{color:var(--accent-text)}
+.loading-spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.extracted-preview{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-size:12px;font-family:var(--mono);color:var(--text-2);max-height:160px;overflow-y:auto;white-space:pre-wrap;margin:10px 0}
+.actions-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.info-box{background:var(--info-light);border:1px solid #93C5FD;border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--info);margin-bottom:12px}
+.warn-box{background:var(--warn-light);border:1px solid #FCD34D;border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--warn);margin-bottom:12px}
+.tipo-tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;margin-left:4px;text-transform:uppercase}
+.tipo-nac{background:#DBEAFE;color:#1E40AF}.tipo-imp{background:#F3E8FF;color:#6B21A8}.tipo-usd{background:#FEF3C7;color:#92400E}
+@media(max-width:640px){.sidebar{width:100%;height:auto;position:relative;border-right:none;border-bottom:1px solid var(--border)}.main{margin-left:0}.sidebar-nav{display:flex;padding:8px;overflow-x:auto}.nav-label{display:none}.layout{flex-direction:column}.content{padding:16px}.calc-grid{grid-template-columns:1fr}.sidebar-logo,.sidebar-footer{display:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidebar-logo"><div class="logo-name">Distritap</div><div class="logo-sub">Gestión de compras</div></div>
+  <nav class="sidebar-nav">
+    <div class="nav-label">Principal</div>
+    <button class="nav-item active" onclick="showSection('dashboard',this)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>Panel</button>
+    <div class="nav-label">Operaciones</div>
+    <button class="nav-item" onclick="showSection('pedidos',this)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h12M2 8h8M2 13h5"/></svg>Pedidos</button>
+    <button class="nav-item" onclick="showSection('factura',this)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1" width="12" height="14" rx="1"/><path d="M5 5h6M5 8h6M5 11h3"/></svg>Factura</button>
+    <button class="nav-item" onclick="showSection('recepcion',this)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg>Recepción</button>
+    <div class="nav-label">Sistema</div>
+    <button class="nav-item" onclick="showSection('config',this)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M3.05 12.95l1.42-1.42M11.53 4.47l1.42-1.42"/></svg>Configuración</button>
+  </nav>
+  <div class="sidebar-footer">Distritap · Compras v2.0</div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">Panel</div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="btn btn-sm btn-export" onclick="exportarExcel()">↓ Exportar Excel</button>
+      <div class="topbar-date" id="topbar-date"></div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <div id="section-dashboard" class="section active">
+      <div class="stats-row" id="dash-stats"></div>
+      <div class="card"><div class="card-title">Últimos pedidos</div><div id="dash-pedidos"></div></div>
+    </div>
+
+    <div id="section-pedidos" class="section">
+      <div class="card">
+        <div class="card-title">Nuevo pedido</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Proveedor</label>
+            <select id="ped-prov" onchange="onProvChange()">
+              <option value="">Seleccionar...</option>
+              <option value="adesal">Adesal</option>
+              <option value="lct">LCT</option>
+              <option value="bragado">Bragado</option>
+              <option value="vellon">Vellón</option>
+              <option value="patitas">Patitas Deluxe</option>
+              <option value="cierres">Cierres</option>
+              <option value="hilos">Hilos</option>
+              <option value="embalate">Embalate</option>
+              <option value="maiplas">Maiplas</option>
+              <option value="cobuco">Cobuco</option>
+            </select>
+          </div>
+          <div class="form-field"><label>N° Pedido / OC</label><input id="ped-num" placeholder="OC-001"></div>
+          <div class="form-field"><label>Fecha</label><input id="ped-fecha" type="date"></div>
+          <div class="form-field" id="field-tc" style="display:none"><label>Tipo de cambio BNA ($/USD)</label><input id="ped-tc" type="number" min="0" step="0.01" placeholder="Ej: 1410"></div>
+        </div>
+        <div id="prov-info-box" style="display:none"></div>
+        <hr class="divider">
+        <div class="card-title" style="margin-bottom:12px;">Ítems del pedido</div>
+        <div id="item-form"></div>
+        <div id="items-preview"></div>
+        <hr class="divider">
+        <button class="btn btn-primary" onclick="savePedido()">Guardar pedido</button>
+      </div>
+      <div id="pedidos-list"></div>
+    </div>
+
+    <div id="section-factura" class="section">
+      <div id="api-status-box" class="api-key-box">
+        <div class="api-key-label" id="api-status-label">API key no configurada — andá a Configuración para habilitar la lectura de PDF</div>
+        <button class="btn btn-sm" onclick="showSection('config',null)">Configurar</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Subir factura PDF</div>
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('pdf-input').click()" ondragover="dragOver(event)" ondragleave="dragLeave()" ondrop="dropFile(event)">
+          <input type="file" id="pdf-input" accept=".pdf" onchange="handlePDF(this.files[0])">
+          <div style="font-size:28px;margin-bottom:8px;">📄</div>
+          <div class="upload-title">Arrastrá el PDF o hacé click para seleccionar</div>
+          <div class="upload-sub">La IA lee la factura y completa los campos automáticamente</div>
+        </div>
+        <div id="pdf-loading" style="display:none;text-align:center;padding:16px;color:var(--text-2);font-size:13px;">
+          <div class="loading-spinner" style="margin:0 auto 8px;"></div>Leyendo la factura...
+        </div>
+        <div id="pdf-preview" style="display:none;"><div style="font-size:11px;color:var(--text-2);margin-top:8px;">Datos extraídos:</div><div class="extracted-preview" id="extracted-text"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Verificar factura</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Pedido a conciliar</label><select id="fac-ped" onchange="onFacPedChange()"><option value="">Seleccionar...</option></select></div>
+          <div class="form-field"><label>N° Factura</label><input id="fac-num" placeholder="0005-00094645"></div>
+          <div class="form-field"><label>Fecha factura</label><input id="fac-fecha" type="date"></div>
+        </div>
+        <div id="fac-extra-fields"></div>
+        <hr class="divider">
+        <div class="form-grid">
+          <div class="form-field"><label>Total Parte A (con IVA 21%)</label><input id="fac-parteA" type="number" min="0" step="0.01" placeholder="0.00"></div>
+          <div class="form-field"><label>Total Parte B (sin IVA)</label><input id="fac-parteB" type="number" min="0" step="0.01" placeholder="0.00"></div>
+          <div class="form-field"><label>Total final factura $</label><input id="fac-total" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        </div>
+        <button class="btn btn-primary" onclick="conciliar()">Verificar factura</button>
+      </div>
+      <div id="fac-result"></div>
+    </div>
+
+    <div id="section-recepcion" class="section">
+      <div class="card">
+        <div class="card-title">Registrar recepción</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Pedido</label><select id="rec-ped"><option value="">Seleccionar...</option></select></div>
+          <div class="form-field"><label>Transporte</label><input id="rec-trans" placeholder="Ej: Andreani"></div>
+          <div class="form-field"><label>Costo flete $</label><input id="rec-costo" type="number" min="0" step="0.01" placeholder="0.00"></div>
+          <div class="form-field"><label>Fecha recepción</label><input id="rec-fecha" type="date"></div>
+        </div>
+        <button class="btn btn-primary" onclick="registrarRecepcion()">Marcar como recibido</button>
+      </div>
+      <div class="card"><div class="card-title">Estado de todos los pedidos</div><div id="rec-list"></div></div>
+    </div>
+
+    <div id="section-config" class="section">
+      <div class="card">
+        <div class="card-title">API Key de Anthropic (para leer PDFs)</div>
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:14px;">Conseguila en <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent);">console.anthropic.com</a> → API Keys.</p>
+        <div class="form-grid" style="grid-template-columns:1fr auto;">
+          <div class="form-field"><label>API Key</label><input id="cfg-apikey" type="password" placeholder="sk-ant-api03-..."></div>
+          <div class="form-field"><label>&nbsp;</label><button class="btn btn-primary" onclick="saveApiKey()">Guardar</button></div>
+        </div>
+        <div id="api-key-feedback" style="font-size:12px;margin-top:4px;color:var(--accent);"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Datos y respaldo</div>
+        <div class="actions-row">
+          <button class="btn btn-export" onclick="exportarExcel()">↓ Exportar a Excel</button>
+          <button class="btn" onclick="exportarJSON()">↓ Exportar respaldo (.json)</button>
+          <button class="btn" onclick="document.getElementById('import-json').click()">↑ Importar respaldo</button>
+          <input type="file" id="import-json" accept=".json" style="display:none" onchange="importarJSON(this)">
+        </div>
+        <hr class="divider">
+        <button class="btn btn-danger btn-sm" onclick="borrarTodo()">Borrar todos los datos</button>
+      </div>
+    </div>
+
+  </div>
+</main>
+</div>
+
+<script>
+const PED_KEY='distritap_ped_v3',API_KEY_STORE='distritap_apikey';
+let pedidos=JSON.parse(localStorage.getItem(PED_KEY)||'[]');
+let tempItems=[];
+const TITLES={dashboard:'Panel',pedidos:'Pedidos',factura:'Factura',recepcion:'Recepción',config:'Configuración'};
+function saveD(){localStorage.setItem(PED_KEY,JSON.stringify(pedidos));}
+function getKey(){return localStorage.getItem(API_KEY_STORE)||'';}
+function fmt(n){return Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pesos(n){return '$\u202f'+fmt(n);}
+function trunc(n){return Math.floor(n);}
+
+document.getElementById('topbar-date').textContent=new Date().toLocaleDateString('es-AR',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+const PROVEEDORES={
+  adesal:{nombre:'Adesal',tienePartes:true,tieneTC:false,
+    tipos:[
+      {id:'nac',label:'Nacional',tag:'nac',campos:['lista','metros'],calcA:(l,m)=>l*m*0.2*0.9*0.85*1.21,calcB:(l,m)=>l*m*0.8*0.9*0.85,desc:'Lista×metros×0.2×0.9×0.85×1.21 (Parte A) + Lista×metros×0.8×0.9×0.85 (Parte B)'},
+      {id:'imp',label:'Importado',tag:'imp',campos:['lista','metros'],calcA:(l,m)=>l*m*0.7*0.75*0.9*1.21,calcB:(l,m)=>l*m*0.3*0.75*0.9,desc:'Lista×metros×0.7×0.75×0.9×1.21 (Parte A) + Lista×metros×0.3×0.75×0.9 (Parte B)'}
+    ],
+    info:'Nacionales: 20% facturado c/IVA + 80% sin IVA | Importados: 70% facturado c/IVA + 30% sin IVA'
+  },
+  lct:{nombre:'LCT',tienePartes:true,tieneTC:false,
+    tipos:[
+      {id:'smart_jet',label:'SMART / JET',tag:'nac',campos:['precio','metros'],calcA:(p,m)=>p*m*0.5*1.21,calcB:(p,m)=>p*m*0.5,desc:'50% con IVA 21% + 50% sin IVA'},
+      {id:'resto',label:'Resto de productos',tag:'nac',campos:['precio','metros'],calcA:(p,m)=>p*m*0.7*1.21,calcB:(p,m)=>p*m*0.3,desc:'70% con IVA 21% + 30% sin IVA'}
+    ],
+    info:'SMART/JET: 50% c/IVA + 50% s/IVA | Resto: 70% c/IVA + 30% s/IVA'
+  },
+  bragado:{nombre:'Bragado',tienePartes:false,tieneTC:true,
+    tipos:[
+      {id:'otros',label:'Otros productos (USD)',tag:'usd',campos:['listaUSD','cantidad'],calcFinal:(l,c,tc)=>trunc(l*0.95*1.21*tc)*c,desc:'Precio USD × 0.95 × 1.21 × TC (truncado por unidad) × cantidad'},
+      {id:'bloques',label:'Bloques goma espuma (USD/kg)',tag:'usd',campos:['precioUSD','kilos'],calcFinal:(p,k,tc)=>trunc(p*tc)*k,desc:'Precio USD × TC (truncado) × kilos'},
+      {id:'copos',label:'Copos goma espuma ($)',tag:'nac',campos:['precioPesos','cantidad'],calcFinal:(p,c)=>p*c,desc:'Precio en pesos × cantidad (precio final directo)'}
+    ],
+    info:'Ingresar tipo de cambio BNA del día de la factura. Se aplica truncamiento (sin decimales, no redondeo).'
+  },
+  vellon:{nombre:'Vellón',tienePartes:false,tieneTC:true,
+    tipos:[{id:'vellon',label:'Vellón (USD)',tag:'usd',campos:['precioUSD','cantidad'],calcFinal:(p,c,tc)=>p*c*tc,desc:'Precio USD × cantidad × tipo de cambio BNA'}],
+    info:'Precio en dólares × tipo de cambio BNA. Puede variar el proveedor.'
+  },
+  patitas:{nombre:'Patitas Deluxe',tienePartes:false,tieneTC:false,
+    tipos:[{id:'prod',label:'Producto',tag:'nac',campos:['precio','cantidad'],calcFinal:(p,c)=>p*c,desc:'Precio × cantidad, sin descuentos ni gravámenes'}],
+    info:'Facturación simple: Precio × Cantidad'
+  },
+  cierres:{nombre:'Cierres',tienePartes:false,tieneTC:false,
+    tipos:[
+      {id:'cierre',label:'Cierre (−25%)',tag:'nac',campos:['lista','cantidad'],calcFinal:(l,c)=>l*0.75*c,calcRecargo:(l,c)=>l*0.75*c*0.03,desc:'Lista −25%. +3% recargo por transferencia (no figura en factura)'},
+      {id:'desliz',label:'Deslizador (precio normal)',tag:'nac',campos:['precio','cantidad'],calcFinal:(p,c)=>p*c,calcRecargo:(p,c)=>p*c*0.03,desc:'Precio normal. +3% recargo por transferencia (no figura en factura)'}
+    ],
+    info:'Recargo del 3% por transferencia — NO figura en factura pero sí en el costo real'
+  },
+  hilos:{nombre:'Hilos',tienePartes:false,tieneTC:false,
+    tipos:[{id:'hilo',label:'Hilo',tag:'nac',campos:['lista','cantidad'],calcFinal:(l,c)=>l*0.80*1.21*c,desc:'Lista −20% + IVA 21%'}],
+    info:'Lista × 0.80 × 1.21 × cantidad'
+  },
+  embalate:{nombre:'Embalate',tienePartes:false,tieneTC:false,
+    tipos:[{id:'prod',label:'Producto',tag:'nac',campos:['precio','cantidad'],calcFinal:(p,c)=>p*c,desc:'Precio × cantidad'}],
+    info:'Facturación simple: Precio × Cantidad'
+  },
+  maiplas:{nombre:'Maiplas',tienePartes:false,tieneTC:false,
+    tipos:[
+      {id:'prod',label:'Producto (vellón/manta/automotor)',tag:'nac',campos:['precio','cantidad'],calcFinal:(p,c)=>p*c,desc:'Precio × cantidad'},
+      {id:'flete_vellon',label:'Flete vellón (÷ bolsas)',tag:'nac',campos:['bolsasRecibidas'],calcFinal:(b)=>Math.round(700000/b),desc:'$700.000 ÷ bolsas recibidas (máx 160 por camión completo)'}
+    ],
+    info:'Flete vellón: $700.000 ÷ cantidad de bolsas recibidas'
+  },
+  cobuco:{nombre:'Cobuco',tienePartes:false,tieneTC:false,
+    tipos:[
+      {id:'prod',label:'Producto',tag:'nac',campos:['precio','cantidad'],calcFinal:(p,c)=>p*c,desc:'Precio × cantidad'},
+      {id:'grampas',label:'Grampas (control cajón)',tag:'nac',campos:['precioCaja','cajas','unidadesPorCajon'],calcFinal:(p,c)=>p*c,desc:'Precio por caja × cajas. Verificar unidades por cajón (8 o 10)'}
+    ],
+    info:'Grampas: verificar si vienen 8 o 10 unidades por cajón antes de aprobar la factura'
+  }
+};
+
+function getCfg(id){return PROVEEDORES[id]||null;}
+
+function onProvChange(){
+  const provId=document.getElementById('ped-prov').value;
+  const cfg=getCfg(provId);
+  document.getElementById('field-tc').style.display=cfg&&cfg.tieneTC?'flex':'none';
+  const ib=document.getElementById('prov-info-box');
+  if(cfg){ib.style.display='block';ib.innerHTML=`<div class="info-box">${cfg.info}</div>`;}
+  else ib.style.display='none';
+  renderItemForm(provId);
+}
+
+function renderItemForm(provId){
+  const cfg=getCfg(provId);
+  const el=document.getElementById('item-form');
+  if(!cfg){el.innerHTML='';return;}
+  const opts=cfg.tipos.map(t=>`<option value="${t.id}">${t.label}</option>`).join('');
+  el.innerHTML=`<div class="form-grid" style="grid-template-columns:1fr 1fr 1fr 1fr auto;">
+    <div class="form-field"><label>Artículo</label><input id="item-art" placeholder="Ej: FILO" onkeydown="if(event.key==='Enter')addItem()"></div>
+    <div class="form-field"><label>Tipo</label><select id="item-tipo" onchange="renderCampos('${provId}')">${opts}</select></div>
+    <div id="campos-din" style="display:contents;"></div>
+    <div class="form-field"><label>&nbsp;</label><button class="btn" onclick="addItem()">+ Ítem</button></div>
+  </div>
+  <div id="tipo-desc" style="font-size:11px;color:var(--text-2);margin-bottom:8px;"></div>`;
+  renderCampos(provId);
+}
+
+function renderCampos(provId){
+  const cfg=getCfg(provId);if(!cfg)return;
+  const tipoId=document.getElementById('item-tipo').value;
+  const tipo=cfg.tipos.find(t=>t.id===tipoId);if(!tipo)return;
+  const desc=document.getElementById('tipo-desc');if(desc)desc.textContent=tipo.desc;
+  const cd=document.getElementById('campos-din');if(!cd)return;
+  const labels={lista:'Precio lista $',listaUSD:'Precio lista USD',precio:'Precio $',precioUSD:'Precio USD',precioPesos:'Precio $',precioCaja:'Precio x caja $',metros:'Metros',cantidad:'Cantidad',kilos:'Kilos',cajas:'Cajas',bolsasRecibidas:'Bolsas recibidas',unidadesPorCajon:'Unid/cajón'};
+  cd.innerHTML=tipo.campos.map(c=>`<div class="form-field"><label>${labels[c]||c}</label><input id="item-${c}" type="number" min="0" step="0.01" placeholder="0" onkeydown="if(event.key==='Enter')addItem()"></div>`).join('');
+}
+
+function addItem(){
+  const provId=document.getElementById('ped-prov').value;
+  const cfg=getCfg(provId);if(!cfg){alert('Seleccioná un proveedor');return;}
+  const art=document.getElementById('item-art').value.trim();if(!art){alert('Ingresá el artículo');return;}
+  const tipoId=document.getElementById('item-tipo').value;
+  const tipo=cfg.tipos.find(t=>t.id===tipoId);
+  const tc=parseFloat(document.getElementById('ped-tc')?.value)||0;
+  const vals={};
+  tipo.campos.forEach(c=>{vals[c]=parseFloat(document.getElementById('item-'+c)?.value)||0;});
+  const p1=vals[tipo.campos[0]]||0,p2=vals[tipo.campos[1]]||0,p3=vals[tipo.campos[2]]||0;
+  let costoA=0,costoB=0,costoFinal=0,recargo=0;
+  if(cfg.tienePartes){costoA=tipo.calcA(p1,p2);costoB=tipo.calcB(p1,p2);costoFinal=costoA+costoB;}
+  else{costoFinal=tipo.calcFinal(p1,p2,tc,p3);if(tipo.calcRecargo)recargo=tipo.calcRecargo(p1,p2,tc);}
+  if(costoFinal===0){alert('Completá los campos del ítem');return;}
+  tempItems.push({art,tipoId,tipoLabel:tipo.label,tipoTag:tipo.tag||'nac',campos:vals,costoA,costoB,costoFinal,recargo,tc});
+  document.getElementById('item-art').value='';
+  tipo.campos.forEach(c=>{const e=document.getElementById('item-'+c);if(e)e.value='';});
+  document.getElementById('item-art').focus();
+  renderItemsPreview(cfg);
+}
+
+function removeItem(i){tempItems.splice(i,1);renderItemsPreview(getCfg(document.getElementById('ped-prov').value));}
+
+function renderItemsPreview(cfg){
+  const el=document.getElementById('items-preview');
+  if(!tempItems.length){el.innerHTML='';return;}
+  const tA=tempItems.reduce((a,x)=>a+x.costoA,0);
+  const tB=tempItems.reduce((a,x)=>a+x.costoB,0);
+  const tF=tempItems.reduce((a,x)=>a+x.costoFinal,0);
+  const tR=tempItems.reduce((a,x)=>a+x.recargo,0);
+  const tp=cfg&&cfg.tienePartes;
+  el.innerHTML=`<div class="tbl-wrap" style="margin-top:12px;"><table>
+    <thead><tr><th>Artículo</th><th>Tipo</th>${tp?'<th>Parte A</th><th>Parte B</th>':''}<th>Costo total</th>${tR>0?'<th>Recargo 3%</th>':''}<th></th></tr></thead>
+    <tbody>${tempItems.map((it,i)=>`<tr>
+      <td>${it.art}</td><td><span class="tipo-tag tipo-${it.tipoTag}">${it.tipoLabel}</span></td>
+      ${tp?`<td class="mono">${pesos(it.costoA)}</td><td class="mono">${pesos(it.costoB)}</td>`:''}
+      <td class="mono" style="font-weight:500">${pesos(it.costoFinal)}</td>
+      ${tR>0?`<td class="mono" style="color:var(--warn)">${it.recargo>0?'+'+pesos(it.recargo):'—'}</td>`:''}
+      <td><button class="btn btn-sm btn-danger" onclick="removeItem(${i})">✕</button></td>
+    </tr>`).join('')}
+    </tbody></table></div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-top:8px;">
+    ${tp?`<div style="font-size:12px;color:var(--text-2);">Parte A c/IVA: <span class="mono">${pesos(tA)}</span> &nbsp;|&nbsp; Parte B s/IVA: <span class="mono">${pesos(tB)}</span></div>`:''}
+    ${tR>0?`<div style="font-size:12px;color:var(--warn);">Recargo 3% transferencia: <span class="mono">+${pesos(tR)}</span></div>`:''}
+    <div><span style="font-size:12px;color:var(--text-2);">Costo total pedido:</span> <span class="total-val">${pesos(tF+tR)}</span></div>
+  </div>`;
+}
+
+function savePedido(){
+  const provId=document.getElementById('ped-prov').value;
+  const num=document.getElementById('ped-num').value.trim();
+  const fecha=document.getElementById('ped-fecha').value;
+  const tc=parseFloat(document.getElementById('ped-tc')?.value)||0;
+  if(!provId||!num||!tempItems.length){alert('Completá proveedor, número y al menos un ítem');return;}
+  const cfg=getCfg(provId);
+  pedidos.unshift({id:Date.now(),provId,provNombre:cfg.nombre,num,fecha,tc,items:[...tempItems],estado:'Pendiente',factura:null,recepcion:null});
+  tempItems=[];saveD();
+  ['ped-num','ped-fecha'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ped-prov').value='';
+  if(document.getElementById('ped-tc'))document.getElementById('ped-tc').value='';
+  document.getElementById('item-form').innerHTML='';
+  document.getElementById('items-preview').innerHTML='';
+  document.getElementById('prov-info-box').style.display='none';
+  document.getElementById('field-tc').style.display='none';
+  renderPedidos();
+}
+
+function deletePedido(id){if(!confirm('¿Eliminar este pedido?'))return;pedidos=pedidos.filter(p=>p.id!==id);saveD();renderPedidos();}
+
+function renderPedidos(){
+  const el=document.getElementById('pedidos-list');
+  if(!pedidos.length){el.innerHTML='<div class="empty-state">Sin pedidos aún.</div>';return;}
+  el.innerHTML=pedidos.map(p=>{
+    const tF=p.items.reduce((a,x)=>a+(x.costoFinal||0)+(x.recargo||0),0);
+    const cls=p.estado==='Recibido'?'received':'';
+    const badge=p.estado==='Recibido'?'badge-received':p.estado==='Facturado'?'badge-invoiced':'badge-pending';
+    return `<div class="pedido-card ${cls}">
+      <div class="pedido-header" onclick="togglePedido(${p.id})">
+        <div><div class="pedido-num">${p.num}</div><div class="pedido-meta">${p.provNombre} · ${p.fecha||'—'}${p.tc?' · TC: $'+fmt(p.tc):''}</div></div>
+        <div style="display:flex;align-items:center;gap:10px;"><span class="mono" style="font-size:13px;font-weight:600;">${pesos(tF)}</span><span class="badge ${badge}">${p.estado}</span></div>
+      </div>
+      <div class="pedido-body" id="pb-${p.id}">
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Artículo</th><th>Tipo</th><th>Parte A</th><th>Parte B</th><th>Costo total</th><th>Recargo</th></tr></thead>
+          <tbody>${p.items.map(it=>`<tr>
+            <td>${it.art}</td><td><span class="tipo-tag tipo-${it.tipoTag||'nac'}">${it.tipoLabel}</span></td>
+            <td class="mono">${it.costoA>0?pesos(it.costoA):'—'}</td>
+            <td class="mono">${it.costoB>0?pesos(it.costoB):'—'}</td>
+            <td class="mono" style="font-weight:500">${pesos(it.costoFinal)}</td>
+            <td class="mono" style="color:var(--warn)">${it.recargo>0?'+'+pesos(it.recargo):'—'}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+        ${p.factura?`<div style="font-size:12px;color:var(--text-2);margin-top:10px;">Factura: ${p.factura.num} · ${p.factura.fecha}</div>`:''}
+        ${p.recepcion?`<div style="font-size:12px;color:var(--received);margin-top:4px;font-weight:500;">Recibido el ${p.recepcion.fecha} · ${p.recepcion.transporte} · Flete: ${pesos(p.recepcion.costo)}</div>`:''}
+        <button class="btn btn-sm btn-danger" style="margin-top:12px;" onclick="deletePedido(${p.id})">Eliminar pedido</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function togglePedido(id){const el=document.getElementById('pb-'+id);el.style.display=el.style.display==='block'?'none':'block';}
+
+function onFacPedChange(){
+  const pedId=parseInt(document.getElementById('fac-ped').value);
+  const ped=pedidos.find(p=>p.id===pedId);
+  const el=document.getElementById('fac-extra-fields');
+  if(!ped){el.innerHTML='';return;}
+  let html='';
+  if(ped.provId==='cierres')html=`<div class="warn-box">El recargo del 3% por transferencia NO figura en la factura pero se suma al costo real.</div>`;
+  if(ped.provId==='cobuco')html=`<div class="warn-box">Verificar cantidad de unidades por cajón de grampas (8 o 10) antes de aprobar.</div>`;
+  if(ped.provId==='maiplas')html=`<div class="info-box">Flete vellón: $700.000 ÷ bolsas recibidas.</div>`;
+  if(ped.provId==='bragado')html=`<div class="info-box">Bragado aplica truncamiento (sin decimales). La diferencia de centavos es normal.</div>`;
+  el.innerHTML=html;
+}
+
+function conciliar(){
+  const pedId=parseInt(document.getElementById('fac-ped').value);
+  const facNum=document.getElementById('fac-num').value.trim();
+  const facFecha=document.getElementById('fac-fecha').value;
+  const pAFac=parseFloat(document.getElementById('fac-parteA').value)||0;
+  const pBFac=parseFloat(document.getElementById('fac-parteB').value)||0;
+  const totalFac=parseFloat(document.getElementById('fac-total').value)||0;
+  if(!pedId||!totalFac){alert('Seleccioná el pedido e ingresá el total');return;}
+  const ped=pedidos.find(p=>p.id===pedId);
+  const pACalc=ped.items.reduce((a,x)=>a+(x.costoA||0),0);
+  const pBCalc=ped.items.reduce((a,x)=>a+(x.costoB||0),0);
+  const totalCalc=ped.items.reduce((a,x)=>a+(x.costoFinal||0),0);
+  const totalRecargo=ped.items.reduce((a,x)=>a+(x.recargo||0),0);
+  const cfg=getCfg(ped.provId);
+  const tp=cfg&&cfg.tienePartes;
+  const difTotal=totalFac-totalCalc;
+  const tolerancia=ped.provId==='bragado'?ped.items.length*2:50;
+  const ok=Math.abs(difTotal)<tolerancia;
+  document.getElementById('fac-result').innerHTML=`<div class="result-box ${ok?'ok':'error'}">
+    <div class="result-box-title">${ok?'Factura correcta — los montos coinciden':'Diferencia detectada — revisar con el proveedor'}</div>
+    <div class="calc-grid">
+      <div>
+        <div class="calc-section-title">Lo que calculamos</div>
+        ${tp?`<div class="calc-row"><span>Parte A (c/IVA)</span><span class="mono">${pesos(pACalc)}</span></div>
+        <div class="calc-row"><span>Parte B (s/IVA)</span><span class="mono">${pesos(pBCalc)}</span></div>`:''}
+        <div class="calc-row total"><span>Total calculado</span><span class="mono">${pesos(totalCalc)}</span></div>
+        ${totalRecargo>0?`<div class="calc-row" style="color:var(--warn)"><span>+ Recargo 3% transf.</span><span class="mono">+${pesos(totalRecargo)}</span></div>
+        <div class="calc-row total"><span>Costo real</span><span class="mono">${pesos(totalCalc+totalRecargo)}</span></div>`:''}
+      </div>
+      <div>
+        <div class="calc-section-title">Lo que facturaron</div>
+        ${tp&&pAFac>0?`<div class="calc-row"><span>Parte A facturada</span><span class="mono">${pesos(pAFac)}</span></div>
+        <div class="calc-row"><span>Diferencia A</span><span class="mono ${Math.abs(pAFac-pACalc)>50?'diff-err':'diff-ok'}">${pAFac-pACalc>=0?'+':''}${pesos(pAFac-pACalc)}</span></div>
+        <div class="calc-row"><span>Parte B facturada</span><span class="mono">${pesos(pBFac)}</span></div>
+        <div class="calc-row"><span>Diferencia B</span><span class="mono ${Math.abs(pBFac-pBCalc)>50?'diff-err':'diff-ok'}">${pBFac-pBCalc>=0?'+':''}${pesos(pBFac-pBCalc)}</span></div>`:''}
+        <div class="calc-row total"><span>Total facturado</span><span class="mono">${pesos(totalFac)}</span></div>
+        <div class="calc-row"><span>Diferencia total</span><span class="mono ${ok?'diff-ok':'diff-err'}">${difTotal>=0?'+':''}${pesos(difTotal)}</span></div>
+      </div>
+    </div>
+  </div>`;
+  if(facNum){ped.factura={num:facNum,fecha:facFecha,pAFac,pBFac,totalFac,ok};ped.estado='Facturado';saveD();renderPedidos();populateSelects();}
+}
+
+function registrarRecepcion(){
+  const pedId=parseInt(document.getElementById('rec-ped').value);
+  const trans=document.getElementById('rec-trans').value.trim();
+  const costo=parseFloat(document.getElementById('rec-costo').value)||0;
+  const fecha=document.getElementById('rec-fecha').value;
+  if(!pedId||!trans){alert('Seleccioná pedido e ingresá transporte');return;}
+  const ped=pedidos.find(p=>p.id===pedId);
+  ped.estado='Recibido';ped.recepcion={transporte:trans,costo,fecha};
+  saveD();renderRecepcion();renderPedidos();populateSelects();
+  ['rec-ped','rec-trans','rec-costo','rec-fecha'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderRecepcion(){
+  const el=document.getElementById('rec-list');
+  if(!pedidos.length){el.innerHTML='<div class="empty-state">Sin pedidos aún.</div>';return;}
+  el.innerHTML=`<div class="tbl-wrap"><table>
+    <thead><tr><th>Pedido</th><th>Proveedor</th><th>Estado</th><th>Transporte</th><th>Flete</th><th>Recibido</th></tr></thead>
+    <tbody>${pedidos.map(p=>`<tr class="${p.estado==='Recibido'?'row-received':''}">
+      <td style="font-weight:500">${p.num}</td><td>${p.provNombre}</td>
+      <td><span class="badge ${p.estado==='Recibido'?'badge-received':p.estado==='Facturado'?'badge-invoiced':'badge-pending'}">${p.estado}</span></td>
+      <td>${p.recepcion?p.recepcion.transporte:'—'}</td>
+      <td class="mono">${p.recepcion?pesos(p.recepcion.costo):'—'}</td>
+      <td>${p.recepcion?p.recepcion.fecha:'—'}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderDashboard(){
+  const pend=pedidos.filter(p=>p.estado==='Pendiente').length,fac=pedidos.filter(p=>p.estado==='Facturado').length,rec=pedidos.filter(p=>p.estado==='Recibido').length;
+  document.getElementById('dash-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Total pedidos</div><div class="stat-val">${pedidos.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Pendientes</div><div class="stat-val amber">${pend}</div></div>
+    <div class="stat-card"><div class="stat-label">Facturados</div><div class="stat-val blue">${fac}</div></div>
+    <div class="stat-card"><div class="stat-label">Recibidos</div><div class="stat-val green">${rec}</div></div>`;
+  const dp=document.getElementById('dash-pedidos');
+  if(!pedidos.length){dp.innerHTML='<div class="empty-state">Sin pedidos aún.</div>';return;}
+  dp.innerHTML=`<div class="tbl-wrap"><table>
+    <thead><tr><th>Pedido</th><th>Proveedor</th><th>Fecha</th><th>Costo total</th><th>Estado</th></tr></thead>
+    <tbody>${pedidos.slice(0,8).map(p=>{
+      const t=p.items.reduce((a,x)=>a+(x.costoFinal||0)+(x.recargo||0),0);
+      const b=p.estado==='Recibido'?'badge-received':p.estado==='Facturado'?'badge-invoiced':'badge-pending';
+      return `<tr class="${p.estado==='Recibido'?'row-received':''}"><td style="font-weight:500">${p.num}</td><td>${p.provNombre}</td><td>${p.fecha||'—'}</td><td class="mono">${pesos(t)}</td><td><span class="badge ${b}">${p.estado}</span></td></tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function updateApiStatus(){
+  const k=getKey(),box=document.getElementById('api-status-box'),lbl=document.getElementById('api-status-label');
+  if(!box)return;
+  if(k){box.className='api-key-box configured';lbl.textContent='API key configurada — lectura de PDF activa';}
+  else{box.className='api-key-box';lbl.textContent='API key no configurada — andá a Configuración para habilitarla';}
+}
+function saveApiKey(){
+  const v=document.getElementById('cfg-apikey').value.trim();
+  if(v&&!v.startsWith('•')){localStorage.setItem(API_KEY_STORE,v);}
+  document.getElementById('api-key-feedback').textContent='Guardada correctamente';updateApiStatus();
+}
+function dragOver(e){e.preventDefault();document.getElementById('upload-zone').classList.add('drag');}
+function dragLeave(){document.getElementById('upload-zone').classList.remove('drag');}
+function dropFile(e){e.preventDefault();dragLeave();handlePDF(e.dataTransfer.files[0]);}
+async function handlePDF(file){
+  if(!file||file.type!=='application/pdf'){alert('Seleccioná un PDF');return;}
+  
+  document.getElementById('pdf-loading').style.display='block';document.getElementById('pdf-preview').style.display='none';
+  const reader=new FileReader();
+  reader.onload=async function(e){
+    const b64=e.target.result.split(',')[1];
+    try{
+      const res=await fetch('/api/claude-proxy',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:1500,
+          messages:[{role:'user',content:[
+            {type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},
+            {type:'text',text:'Extraé los datos de esta factura. Respondé SOLO con JSON válido sin markdown:\n{"numero_factura":"","fecha":"YYYY-MM-DD","proveedor":"","total_parte_a":0,"total_parte_b":0,"total":0}'}
+          ]}]})
+      });
+      const data=await res.json();if(data.error)throw new Error(data.error.message);
+      const text=data.content[0].text;
+      document.getElementById('extracted-text').textContent=text;document.getElementById('pdf-preview').style.display='block';
+      try{
+        const p=JSON.parse(text.replace(/```json|```/g,'').trim());
+        if(p.numero_factura)document.getElementById('fac-num').value=p.numero_factura;
+        if(p.fecha)document.getElementById('fac-fecha').value=p.fecha;
+        if(p.total_parte_a)document.getElementById('fac-parteA').value=p.total_parte_a;
+        if(p.total_parte_b)document.getElementById('fac-parteB').value=p.total_parte_b;
+        if(p.total)document.getElementById('fac-total').value=p.total;
+      }catch(e){}
+    }catch(err){alert('Error: '+err.message);}
+    document.getElementById('pdf-loading').style.display='none';
+  };reader.readAsDataURL(file);
+}
+
+function exportarExcel(){
+  const wb=XLSX.utils.book_new();
+  const rows=[['N° Pedido','Proveedor','Fecha','TC','Artículo','Tipo','Parte A','Parte B','Costo total','Recargo 3%','Estado','N° Factura','Transporte','Flete','Fecha Rec.']];
+  pedidos.forEach(p=>{p.items.forEach((it,i)=>{rows.push([i===0?p.num:'',i===0?p.provNombre:'',i===0?p.fecha:'',i===0?p.tc:'',it.art,it.tipoLabel,it.costoA||0,it.costoB||0,it.costoFinal,it.recargo||0,i===0?p.estado:'',i===0&&p.factura?p.factura.num:'',i===0&&p.recepcion?p.recepcion.transporte:'',i===0&&p.recepcion?p.recepcion.costo:'',i===0&&p.recepcion?p.recepcion.fecha:'']);});});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Pedidos');
+  XLSX.writeFile(wb,`distritap_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+function exportarJSON(){
+  const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({pedidos},null,2));
+  a.download=`distritap_backup_${new Date().toISOString().slice(0,10)}.json`;a.click();
+}
+function importarJSON(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){try{const d=JSON.parse(e.target.result);if(d.pedidos){pedidos=d.pedidos;saveD();}alert('Importado correctamente');renderAll();}catch(err){alert('Error al importar');}};
+  reader.readAsText(file);input.value='';
+}
+function borrarTodo(){if(!confirm('¿Borrar TODOS los datos?'))return;if(!confirm('¿Estás segura?'))return;pedidos=[];saveD();renderAll();alert('Datos borrados');}
+
+function populateSelects(){
+  ['fac-ped','rec-ped'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    el.innerHTML='<option value="">Seleccionar...</option>';
+    pedidos.forEach(p=>el.innerHTML+=`<option value="${p.id}">${p.num} — ${p.provNombre}</option>`);
+  });
+}
+
+function showSection(id,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('section-'+id).classList.add('active');
+  if(btn)btn.classList.add('active');
+  document.getElementById('topbar-title').textContent=TITLES[id]||id;
+  populateSelects();
+  if(id==='dashboard')renderDashboard();
+  if(id==='config'){updateApiStatus();const inp=document.getElementById('cfg-apikey');if(inp)inp.value=getKey()?'••••••••••••••••':'';}
+  if(id==='factura')updateApiStatus();
+}
+
+function renderAll(){renderPedidos();renderRecepcion();renderDashboard();populateSelects();}
+renderAll();updateApiStatus();
+</script>
+</body>
+</html>
